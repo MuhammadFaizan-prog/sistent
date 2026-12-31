@@ -58,7 +58,7 @@ import {
   TableDataFormatterProps,
   TextWithLinkFormatterProps
 } from './types';
-import { parseCpu, splitCamelCaseString } from './utils';
+import { parseQuantity, splitCamelCaseString } from './utils';
 
 interface StatusColorType {
   background: string;
@@ -359,35 +359,21 @@ export const MemoryUsage: React.FC<MemoryUsageProps> = ({
   height,
   width
 }) => {
-  const convertKiToBytes = useCallback((kiValue: string): number => {
-    return parseInt(kiValue.replace('Ki', '')) * 1024;
-  }, []);
+  const usagePercent = useCallback(
+    (resource: 'cpu' | 'memory' | 'ephemeral-storage'): number | null => {
+      const total = parseQuantity(capacity?.[resource]);
+      const available = parseQuantity(allocatable?.[resource]);
+      if (!Number.isFinite(total) || total <= 0 || !(available >= 0 && available <= total)) {
+        return null;
+      }
+      return ((total - available) / total) * 100;
+    },
+    [allocatable, capacity]
+  );
 
-  const reservedCpu = useMemo(() => {
-    if (!allocatable || !capacity) return 0;
-    const usedCPU = parseCpu(capacity.cpu) - parseCpu(allocatable.cpu);
-    const capacityCPU = parseCpu(capacity.cpu);
-
-    return (usedCPU / capacityCPU) * 100;
-  }, [allocatable, capacity]);
-
-  const memoryUsage = useMemo(() => {
-    if (!allocatable || !capacity) return 0;
-    const totalMemory = parseInt(capacity.memory.replace('Ki', ''));
-    const availableMemory = parseInt(allocatable.memory.replace('Ki', ''));
-    const usedMemory = totalMemory - availableMemory;
-    return (usedMemory / totalMemory) * 100;
-  }, [allocatable, capacity]);
-
-  const diskUsagePercent = useMemo(() => {
-    if (!allocatable || !capacity) return 0;
-
-    const total = convertKiToBytes(capacity['ephemeral-storage']);
-    const available = convertKiToBytes(allocatable['ephemeral-storage']);
-
-    const used = total - available;
-    return (used / total) * 100;
-  }, [allocatable, capacity, convertKiToBytes]);
+  const reservedCpu = useMemo(() => usagePercent('cpu'), [usagePercent]);
+  const memoryUsage = useMemo(() => usagePercent('memory'), [usagePercent]);
+  const diskUsagePercent = useMemo(() => usagePercent('ephemeral-storage'), [usagePercent]);
 
   const chartOptions = useCallback(
     (percentage: number, type: string): ChartOptions => {
@@ -423,16 +409,21 @@ export const MemoryUsage: React.FC<MemoryUsageProps> = ({
   );
 
   const renderResourceProgress = useCallback(
-    (title: string, percentage: number, type: string) => (
-      <ResourceProgressContainer>
-        <Typography variant="body1">{title}</Typography>
-        <BBChart options={chartOptions(percentage, type)} />
-      </ResourceProgressContainer>
-    ),
+    (title: string, percentage: number | null, type: string) =>
+      percentage === null ? null : (
+        <ResourceProgressContainer>
+          <Typography variant="body1">{title}</Typography>
+          <BBChart options={chartOptions(percentage, type)} />
+        </ResourceProgressContainer>
+      ),
     [chartOptions]
   );
 
   if (!allocatable || !capacity) {
+    return null;
+  }
+
+  if (reservedCpu === null && memoryUsage === null && diskUsagePercent === null) {
     return null;
   }
 

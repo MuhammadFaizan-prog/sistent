@@ -104,23 +104,37 @@ export const convertToReadableUnit = (value: number): string => {
   return `${value.toFixed(2)} ${units[index]}`;
 };
 
+const QUANTITY_MULTIPLIERS: Record<string, number> = {
+  '': 1,
+  n: 1e-9,
+  u: 1e-6,
+  m: 1e-3,
+  k: 1e3,
+  M: 1e6,
+  G: 1e9,
+  T: 1e12,
+  P: 1e15,
+  E: 1e18,
+  Ki: 1024,
+  Mi: 1024 ** 2,
+  Gi: 1024 ** 3,
+  Ti: 1024 ** 4,
+  Pi: 1024 ** 5,
+  Ei: 1024 ** 6
+};
+
 /**
- * Parses a Kubernetes CPU string (e.g., "100m", "1", "1000000n")
- * and returns the CPU value in cores as a float.
+ * Parses a Kubernetes resource quantity (e.g. "16Gi", "15360Mi", "500m", "1e3", "107374182400")
+ * into a plain number in its base unit. Returns NaN when the value is missing or not a valid
+ * quantity.
  */
-export function parseCpu(cpu: string): number {
-  if (!cpu) return 0;
+export function parseQuantity(quantity?: string): number {
+  if (typeof quantity !== 'string') return NaN;
+  const parts = /^([+-]?(?:\d+\.?\d*|\.\d+))(?:([eE][+-]?\d+)|([a-zA-Z]*))$/.exec(quantity.trim());
+  if (!parts) return NaN;
 
-  if (cpu.endsWith('n')) {
-    // Nanocores → cores
-    return parseInt(cpu.slice(0, -1), 10) / 1_000_000_000;
-  }
-
-  if (cpu.endsWith('m')) {
-    // Millicores → cores
-    return parseInt(cpu.slice(0, -1), 10) / 1000;
-  }
-
-  // No suffix = cores
-  return parseFloat(cpu);
+  const [, number, exponent, suffix] = parts;
+  if (exponent) return Number(number + exponent);
+  const multiplier = QUANTITY_MULTIPLIERS[suffix];
+  return multiplier === undefined ? NaN : Number(number) * multiplier;
 }
