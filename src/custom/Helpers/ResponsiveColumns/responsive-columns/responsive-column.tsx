@@ -6,7 +6,9 @@
   m: width > 690 && width < 775,
   l: width > 775 && width < 915,
   xl: width > 915 && width < 1140
-  All columns except "na" are visible for width > 1140
+  All columns except "na" are visible for width >= 1140, and also while the
+  width is not known yet (width <= 0, e.g. before useWindowDimensions has
+  measured the window on mount or during server render)
 */
 
 export interface ColView {
@@ -28,8 +30,9 @@ export const updateVisibleColumns = (
     // Hide the columns for any screen size
     if (col[1] === 'na') {
       showCols[col[0]] = false;
-    } else if (width > 1140) {
-      // Display all columns above width 1140
+    } else if (width <= 0 || width >= 1140) {
+      // Display all columns from width 1140 up, and while the width is still
+      // unmeasured (0) so desktop tables do not start with only "xs" columns
       showCols[col[0]] = true;
     } else if (width >= 915 && width < 1140) {
       if (['xs', 's', 'm', 'l', 'xl'].includes(col[1])) {
