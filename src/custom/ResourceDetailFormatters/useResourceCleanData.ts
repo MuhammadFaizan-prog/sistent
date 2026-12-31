@@ -53,7 +53,10 @@ export const useResourceCleanData = () => {
     const readyCondition = attribute?.conditions?.find(
       (cond: { type: string }) => cond.type === 'Ready'
     );
-    return readyCondition ? 'Ready' : false;
+    if (!readyCondition) return false;
+    if (readyCondition.status === 'True') return 'Ready';
+    if (readyCondition.status === 'False') return 'NotReady';
+    return 'Unknown';
   };
 
   const joinwithEqual = (object: Record<string, string> | undefined): string[] => {
@@ -145,9 +148,9 @@ export const useResourceCleanData = () => {
       totalCapacity: parsedStatus?.capacity,
       totalAllocatable: parsedStatus?.allocatable,
       conditions: {
-        ...parsedStatus?.conditions?.map((condition: { type?: string }) => {
-          return condition?.type;
-        })
+        ...parsedStatus?.conditions?.map((condition: { type?: string; status?: string }) =>
+          condition?.status ? `${condition.type}: ${condition.status}` : condition?.type
+        )
       },
       tolerations: parsedSpec?.tolerations,
       podVolumes: parsedSpec?.volumes,
