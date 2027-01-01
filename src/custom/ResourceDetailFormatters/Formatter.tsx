@@ -568,7 +568,7 @@ const DetailSection: React.FC<DetailSectionProps> = ({
   data,
   formatter: Formatter
 }) => {
-  if (!data) {
+  if (!data && data !== 0) {
     return null;
   }
   return (

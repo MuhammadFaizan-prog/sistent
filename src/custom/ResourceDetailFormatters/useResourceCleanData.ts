@@ -130,11 +130,13 @@ export const useResourceCleanData = () => {
       nodeSelector: joinwithEqual(
         parsedSpec?.nodeSelector ?? parsedSpec?.template?.spec?.nodeSelector
       ),
-      loadBalancer: parsedStatus?.loadBalancer?.ingress?.map((ingress: { ip?: string }) => {
-        return ingress?.ip;
-      }),
+      loadBalancer: parsedStatus?.loadBalancer?.ingress
+        ?.map((ingress: { ip?: string; hostname?: string }) => {
+          return ingress?.ip ?? ingress?.hostname;
+        })
+        .filter(Boolean),
       rules: parsedSpec?.rules?.map((rule: { host?: string }) => {
-        return rule?.host;
+        return rule?.host ?? '*';
       }),
       usage: {
         allocatable: parsedStatus?.allocatable,
@@ -167,16 +169,14 @@ export const useResourceCleanData = () => {
         return `${annotation?.key}=${value}`;
       }),
       // secret: resource?.data, //TODO: show it when we have the role based access control for secrets
-      initContainers: parsedSpec?.initContainers &&
-        parsedStatus?.initContainerStatuses && {
-          spec: parsedSpec?.initContainers,
-          status: parsedStatus?.initContainerStatuses
-        },
-      containers: parsedSpec?.containers &&
-        parsedStatus?.containerStatuses && {
-          spec: parsedSpec?.containers,
-          status: parsedStatus?.containerStatuses
-        }
+      initContainers: parsedSpec?.initContainers && {
+        spec: parsedSpec?.initContainers,
+        status: parsedStatus?.initContainerStatuses ?? []
+      },
+      containers: parsedSpec?.containers && {
+        spec: parsedSpec?.containers,
+        status: parsedStatus?.containerStatuses ?? []
+      }
     };
     return cleanData;
   };
